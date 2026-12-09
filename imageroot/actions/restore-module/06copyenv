@@ -6,7 +6,7 @@
 #
 
 # Copy the route and the CoPilot settings (COPILOT_*) from the backed-up
-# environment. The secrets come back with mysql.env, minio.env, secrets.env
+# environment. The secrets come back with mysql.env, rustfs.env, secrets.env
 # and custom.env.
 
 import json

@@ -50,11 +50,11 @@ RULES = {
         "CoPilot database is down", "Il database CoPilot è fermo",
         "MySQL does not answer: the CoPilot backend cannot read or write its data",
         "MySQL non risponde: il backend CoPilot non può leggere o scrivere i dati"),
-    "copilot-minio-down": rule(
-        "CopilotMinioDown", "copilot_minio_up == 0", 10, "warning",
+    "copilot-rustfs-down": rule(
+        "CopilotRustfsDown", "copilot_rustfs_up == 0", 10, "warning",
         "CoPilot object storage is down", "L'object storage CoPilot è fermo",
-        "MinIO does not answer: cases, reports and artifacts are unavailable",
-        "MinIO non risponde: casi, report e artefatti non sono disponibili"),
+        "RustFS does not answer: cases, reports and artifacts are unavailable",
+        "RustFS non risponde: casi, report e artefatti non sono disponibili"),
     "copilot-log-forwarder-down": rule(
         "CopilotLogForwarderDown", "copilot_log_forwarder_up == 0", 15, "warning",
         "CoPilot log forwarder is down", "Il forwarder dei log CoPilot è fermo",

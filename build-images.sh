@@ -23,8 +23,8 @@ corepack_version=0.36.0
 # Images of the upstream docker-compose.yml, https://github.com/socfortress/CoPilot
 # renovate: datasource=docker packageName=docker.io/library/mysql
 MYSQL_VERSION=8.4.13
-# renovate: datasource=docker packageName=ghcr.io/socfortress/minio
-MINIO_VERSION=RELEASE.2024-09-13T20-26-02Z
+# renovate: datasource=docker packageName=docker.io/rustfs/rustfs
+RUSTFS_VERSION=1.0.7
 # renovate: datasource=docker packageName=docker.io/timberio/vector
 VECTOR_VERSION=0.53.0-debian
 # SOCFortress publishes the CoPilot images with the "latest" tag only, no
@@ -65,7 +65,7 @@ buildah config --entrypoint=/ \
     --label="org.nethserver.tcp-ports-demand=1" \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.min-core=3.0.0" \
-    --label="org.nethserver.images=docker.io/library/mysql:${MYSQL_VERSION} ghcr.io/socfortress/minio:${MINIO_VERSION} docker.io/timberio/vector:${VECTOR_VERSION} ${copilot_backend_image} ${copilot_frontend_image} ${copilot_nuclei_image} ${copilot_prowler_image}" \
+    --label="org.nethserver.images=docker.io/library/mysql:${MYSQL_VERSION} docker.io/rustfs/rustfs:${RUSTFS_VERSION} docker.io/timberio/vector:${VECTOR_VERSION} ${copilot_backend_image} ${copilot_frontend_image} ${copilot_nuclei_image} ${copilot_prowler_image}" \
     "${container}"
 # Commit the image
 buildah commit "${container}" "${repobase}/${reponame}"

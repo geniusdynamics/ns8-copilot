@@ -10,7 +10,7 @@ exec 1>&2
 
 # List every unit: restarting the pod alone does not restart its children
 systemctl --user enable copilot.service
-systemctl --user restart copilot.service mysql-app.service minio-app.service \
+systemctl --user restart copilot.service mysql-app.service rustfs-app.service \
     copilot-backend.service copilot-nuclei.service copilot-prowler.service \
     copilot-frontend.service
 
