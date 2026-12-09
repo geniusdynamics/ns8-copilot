@@ -1,0 +1,33 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Managed by configure-module - do not edit manually.
+# Ships the journald units of this module to Graylog over GELF/TCP.
+# The disk buffer is capped at 256 MB and drops the newest events when
+# full, so a collector outage cannot fill the node disk. Retention is
+# managed on the Graylog side (index sets), not here.
+
+[sources.module_journal]
+type = "journald"
+include_units = [__UNITS__]
+
+[transforms.enrich_ns8]
+type = "remap"
+inputs = ["module_journal"]
+source = '''
+.ns8_module_id = "__MODULE_ID__"
+.ns8_node_id = "__NODE_ID__"
+.ns8_app = "socfortress-copilot"
+'''
+
+[sinks.graylog_gelf]
+type = "socket"
+inputs = ["enrich_ns8"]
+address = "__GRAYLOG_HOST__:__GRAYLOG_PORT__"
+mode = "tcp"
+encoding.codec = "gelf"
+buffer.type = "disk"
+buffer.max_size = 268435488 # 256 MB hard cap
+buffer.when_full = "drop_newest"

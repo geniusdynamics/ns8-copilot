@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Optional shipping of this module's own logs to a cluster collector
+# (Graylog over GELF/TCP, OpenSearch over HTTPS bulk). Settings left out
+# of the request keep their current values, like the other settings.
+# See imageroot/pypkg/copilot_logs.py; the forwarder unit is started or
+# stopped by 80start_services.
+#
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.environ["AGENT_INSTALL_DIR"], "pypkg"))
+
+import agent
+import copilot_logs as logs
+
+data = json.load(sys.stdin)
+previous = logs.load()
+enabled = data.get("log_shipping_enabled", previous["enabled"])
+target = data.get("log_target_module", previous["target"] or "")
+
+
+def disable():
+    agent.set_env("LOG_SHIPPING_ENABLED", "false")
+    agent.set_env("LOG_TARGET_MODULE", "")
+    agent.set_env("LOG_TARGET_TYPE", "")
+    agent.set_env("LOG_TARGET_UUID", "")
+    logs.record_dependencies([])
+
+
+# The collector changed, or shipping is being turned off: drop the
+# previously obtained OpenSearch credentials first.
+if (previous["enabled"] and previous["target_type"] == "opensearch"
+        and (not enabled or previous["target"] != target)):
+    logs.release_opensearch_credentials(previous["target"])
+
+if not enabled:
+    disable()
+    sys.exit(0)
+
+if not target:
+    logs.invalid("log_target_module", "log_target_unavailable")
+
+known = next((entry for entry in logs.targets() if entry["module_id"] == target), None)
+if known is None:
+    logs.invalid("log_target_module", "log_target_unavailable")
+
+kind = known["service"]
+if kind == "graylog":
+    resolved = logs.resolve_graylog(target)
+    if resolved is None:
+        logs.invalid("log_target_module", "log_target_unavailable")
+    values = {"host": resolved[0], "port": resolved[1]}
+else:
+    if logs.resolve_opensearch(target) is None:
+        logs.invalid("log_target_module", "log_target_unavailable")
+    values = logs.obtain_opensearch_credentials(target)
+    if values is None:
+        logs.invalid("log_target_module", "log_target_unavailable")
+
+logs.render_vector(kind, values)
+agent.set_env("LOG_SHIPPING_ENABLED", "true")
+agent.set_env("LOG_TARGET_MODULE", target)
+agent.set_env("LOG_TARGET_TYPE", kind)
+agent.set_env("LOG_TARGET_UUID", known.get("module_uuid", ""))
+logs.record_dependencies([{
+    "module_id": target,
+    "module_uuid": known.get("module_uuid", ""),
+    "service_name": kind,
+    "version": "unknown",
+}])

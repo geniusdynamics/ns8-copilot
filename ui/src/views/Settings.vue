@@ -177,6 +177,51 @@
                   />
                 </template>
               </cv-accordion-item>
+              <cv-accordion-item :open="toggleAccordion[3]">
+                <template slot="title">{{
+                  $t("settings.section_logs")
+                }}</template>
+                <template slot="content">
+                  <NsToggle
+                    value="logShippingEnabled"
+                    :label="$t('settings.log_shipping_enabled')"
+                    v-model="logShippingEnabled"
+                    :disabled="stillLoading"
+                    class="mg-bottom"
+                  >
+                    <template #tooltip>
+                      <div class="mg-bottom-sm">
+                        {{ $t("settings.log_shipping_tooltip") }}
+                      </div>
+                    </template>
+                    <template slot="text-left">{{
+                      $t("settings.disabled")
+                    }}</template>
+                    <template slot="text-right">{{
+                      $t("settings.enabled")
+                    }}</template>
+                  </NsToggle>
+                  <template v-if="logShippingEnabled">
+                    <NsInlineNotification
+                      v-if="!logTargets.length"
+                      kind="warning"
+                      :title="$t('settings.log_targets_none')"
+                      :showCloseButton="false"
+                      class="mg-bottom"
+                    />
+                    <NsComboBox
+                      v-model="logTargetModule"
+                      :title="$t('settings.log_target')"
+                      :label="$t('settings.log_target_select')"
+                      :options="logTargetOptions"
+                      :invalid-message="$t(error.log_target_module)"
+                      :disabled="stillLoading"
+                      class="mg-bottom"
+                      ref="log_target_module"
+                    />
+                  </template>
+                </template>
+              </cv-accordion-item>
             </cv-accordion>
             <cv-row v-if="error.configureModule">
               <cv-column>
@@ -221,6 +266,7 @@ const SECTIONS = [
     "talon_release_check_enabled",
   ],
   ["mail_from"],
+  ["log_shipping_enabled", "log_target_module"],
 ];
 
 export default {
@@ -244,7 +290,7 @@ export default {
       host: "",
       isLetsEncryptEnabled: false,
       isHttpToHttpsEnabled: true,
-      toggleAccordion: [true, false, false],
+      toggleAccordion: [true, false, false, false],
       accessTokenExpireMinutes: "1440",
       auditLogRetentionDays: "90",
       defaultAlertSeverity: "High",
@@ -252,6 +298,9 @@ export default {
       talonReleaseCheckEnabled: true,
       mailEnabled: false,
       mailFrom: "",
+      logShippingEnabled: false,
+      logTargetModule: "",
+      logTargets: [],
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -268,6 +317,7 @@ export default {
         announcements_enabled: "",
         talon_release_check_enabled: "",
         mail_from: "",
+        log_target_module: "",
       },
     };
   },
@@ -287,6 +337,25 @@ export default {
     },
     mailFromPlaceholder() {
       return `noreply@${this.host || "copilot.example.org"}`;
+    },
+    logTargetOptions() {
+      const options = this.logTargets.map((target) => ({
+        name: target.module_id,
+        label: `${target.label} (${target.service})`,
+        value: target.module_id,
+      }));
+      // A saved collector that is not available right now stays selectable
+      if (
+        this.logTargetModule &&
+        !options.some((option) => option.value === this.logTargetModule)
+      ) {
+        options.push({
+          name: this.logTargetModule,
+          label: this.$t("settings.log_target_saved_unavailable"),
+          value: this.logTargetModule,
+        });
+      }
+      return options;
     },
   },
   created() {
@@ -365,6 +434,9 @@ export default {
       this.talonReleaseCheckEnabled = config.talon_release_check_enabled;
       this.mailEnabled = config.mail_enabled;
       this.mailFrom = config.mail_from;
+      this.logShippingEnabled = config.log_shipping_enabled;
+      this.logTargetModule = config.log_target_module;
+      this.logTargets = config.log_targets || [];
 
       this.loading.getConfiguration = false;
       this.focusElement("host");
@@ -408,6 +480,9 @@ export default {
       }
       if (!this.defaultAlertSeverity) {
         fail("default_alert_severity", this.$t("common.required"));
+      }
+      if (this.logShippingEnabled && !this.logTargetModule) {
+        fail("log_target_module", this.$t("common.required"));
       }
       return isValidationOk;
     },
@@ -467,6 +542,10 @@ export default {
             announcements_enabled: this.announcementsEnabled,
             talon_release_check_enabled: this.talonReleaseCheckEnabled,
             mail_from: this.mailFrom,
+            log_shipping_enabled: this.logShippingEnabled,
+            log_target_module: this.logShippingEnabled
+              ? this.logTargetModule
+              : "",
           },
           extra: {
             title: this.$t("settings.instance_configuration", {

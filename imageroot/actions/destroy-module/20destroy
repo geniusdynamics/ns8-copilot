@@ -11,8 +11,11 @@
 import os
 import sys
 
+sys.path.insert(0, os.path.join(os.environ["AGENT_INSTALL_DIR"], "pypkg"))
+
 import agent
 import agent.tasks
+import copilot_logs as logs
 
 traefik_id = agent.resolve_agent_id('traefik@node')
 if traefik_id:
@@ -23,3 +26,8 @@ if traefik_id:
     )
     if response['exit_code'] != 0:
         print(agent.SD_WARNING + "Cannot remove the Traefik route", file=sys.stderr)
+
+# Release the scoped log-writer credentials, if the log target is OpenSearch
+saved_logs = logs.load()
+if saved_logs["enabled"] and saved_logs["target_type"] == "opensearch" and saved_logs["target"]:
+    logs.release_opensearch_credentials(saved_logs["target"])

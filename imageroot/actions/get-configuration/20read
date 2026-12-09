@@ -14,7 +14,10 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.join(os.environ["AGENT_INSTALL_DIR"], "pypkg"))
+
 import agent
+import copilot_logs as logs
 
 INT = {
     "access_token_expire_minutes": ("ACCESS_TOKEN_EXPIRE_MINUTES", 1440),
@@ -54,6 +57,14 @@ def is_set(filename, name):
 
 config["jwt_secret_set"] = is_set("secrets.env", "JWT_SECRET")
 config["sso_state_secret_set"] = is_set("secrets.env", "SSO_STATE_SECRET")
+config["prowler_token_set"] = is_set("secrets.env", "PROWLER_RUNNER_TOKEN")
+
+# Optional log shipping: the saved choice (never a credential) and the
+# collectors that can be chosen
+saved_logs = logs.load()
+config["log_shipping_enabled"] = saved_logs["enabled"]
+config["log_target_module"] = saved_logs["target"]
+config["log_targets"] = logs.targets()
 
 # The cluster smarthost, for the page to say whether CoPilot can send e-mail
 try:

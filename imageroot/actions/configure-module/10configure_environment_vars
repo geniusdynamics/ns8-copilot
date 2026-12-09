@@ -57,6 +57,9 @@ copilot = {
     "WEBAUTHN_RP_ID": host,
     "WEBAUTHN_RP_NAME": "SOCFortress CoPilot",
     "WEBAUTHN_ORIGINS": "https://" + host,
+    # The Prowler runner of the pod, on its internal port (see
+    # copilot-prowler.service); the shared token is in secrets.env
+    "PROWLER_RUNNER_URL": "http://copilot-prowler:8091",
 }
 
 for key, (name, kind, default) in SETTINGS.items():

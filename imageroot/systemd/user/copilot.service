@@ -12,8 +12,8 @@
 #
 [Unit]
 Description=Podman copilot.service
-Requires=mysql-app.service minio-app.service copilot-backend.service copilot-nuclei.service copilot-frontend.service
-Before=mysql-app.service minio-app.service copilot-backend.service copilot-nuclei.service copilot-frontend.service
+Requires=mysql-app.service minio-app.service copilot-backend.service copilot-nuclei.service copilot-prowler.service copilot-frontend.service
+Before=mysql-app.service minio-app.service copilot-backend.service copilot-nuclei.service copilot-prowler.service copilot-frontend.service
 
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n
@@ -30,6 +30,7 @@ ExecStartPre=/usr/bin/podman pod create --infra-conmon-pidfile %t/copilot.pid \
     --add-host copilot-minio:127.0.0.1 \
     --add-host copilot-backend:127.0.0.1 \
     --add-host copilot-nuclei-module:127.0.0.1 \
+    --add-host copilot-prowler:127.0.0.1 \
     --replace
 ExecStart=/usr/bin/podman pod start --pod-id-file %t/copilot.pod-id
 ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/copilot.pod-id -t 10

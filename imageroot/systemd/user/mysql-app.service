@@ -4,9 +4,14 @@
 #
 
 #
-# MySQL 8.0, the database of the upstream docker-compose.yml. mysql.env
-# (mode 0600) holds the root password and the copilot user. The unit is
-# started once MySQL answers on 127.0.0.1:3306.
+# MySQL 8.4 LTS, the database of the upstream docker-compose.yml (since
+# CoPilot v0.2.02). mysql.env (mode 0600) holds the root password and the
+# copilot user. The unit is started once MySQL answers on 127.0.0.1:3306.
+# The flags are the ones of the upstream compose file: --restrict-fk-on-non-
+# standard-key=OFF for CoPilot's foreign keys, --mysql-native-password=ON for
+# databases created with mysql_native_password users. The first start on an
+# 8.0 data directory upgrades it in place and cannot be undone: update-module
+# dumps the database first (update-module.d/10dump_database).
 #
 [Unit]
 Description=Podman mysql-app.service
@@ -29,7 +34,8 @@ ExecStart=/usr/bin/podman run --conmon-pidfile %t/mysql-app.pid \
     --env-file=%E/state/mysql.env \
     --volume mysql-data:/var/lib/mysql:Z \
     ${MYSQL_IMAGE} \
-    --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci \
+    --restrict-fk-on-non-standard-key=OFF --mysql-native-password=ON
 ExecStartPost=/bin/bash -c "until podman exec mysql-app mysqladmin ping -h 127.0.0.1 -P 3306 --silent; do sleep 3; done"
 ExecStop=/usr/bin/podman stop --ignore --cidfile %t/mysql-app.ctr-id -t 10
 ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/mysql-app.ctr-id

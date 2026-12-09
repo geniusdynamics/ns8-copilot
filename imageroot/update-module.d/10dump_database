@@ -1,0 +1,21 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Before the restart of 20restart: dump the database while the old
+# containers are still running. Since CoPilot v0.2.02 the MySQL image is
+# 8.4: its first start upgrades the data directory in place and cannot
+# be undone, so keep a dump (state/copilot.sql, part of the backup) to
+# restore from. Best effort: a dump failure must not block the update.
+
+set -e
+exec 1>&2
+
+STATE="${AGENT_STATE_DIR:-$HOME/.config/state}"
+cd "${STATE}"
+if ! "${AGENT_INSTALL_DIR:-$HOME/.config}/bin/module-dump-state"; then
+    echo "warning: pre-upgrade database dump failed" >&2
+fi

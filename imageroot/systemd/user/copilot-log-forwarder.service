@@ -1,0 +1,43 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Optional log forwarder: Vector tails the journald units of this module
+# and ships them to the selected collector (Graylog over GELF/TCP, or
+# OpenSearch over HTTPS bulk). It is enabled by configure-module only when
+# log shipping is on; the configuration is rendered in
+# state/vector.toml and the disk buffer is capped at 256 MB and excluded
+# from the backup (etc/state-exclude.conf). It runs on the host network:
+# it reads the host journal and reaches the collector's VPN address.
+#
+
+[Unit]
+Description=Podman copilot-log-forwarder.service
+After=copilot.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%E/state/environment
+EnvironmentFile=-%E/state/logs.env
+WorkingDirectory=%E/state
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/copilot-log-forwarder.pid %t/copilot-log-forwarder.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/copilot-log-forwarder.pid \
+    --cidfile %t/copilot-log-forwarder.ctr-id --cgroups=no-conmon \
+    --replace -d --name copilot-log-forwarder --network host \
+    --volume %E/state/vector.toml:/etc/vector/vector.toml:ro,z \
+    --volume /run/log/journal:/var/log/journal:ro,z \
+    --volume vector-buffer:/var/lib/vector:Z \
+    ${VECTOR_IMAGE} --config /etc/vector/vector.toml
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/copilot-log-forwarder.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/copilot-log-forwarder.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/copilot-log-forwarder.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

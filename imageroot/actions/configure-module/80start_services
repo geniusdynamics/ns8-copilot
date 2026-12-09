@@ -11,4 +11,13 @@ exec 1>&2
 # List every unit: restarting the pod alone does not restart its children
 systemctl --user enable copilot.service
 systemctl --user restart copilot.service mysql-app.service minio-app.service \
-    copilot-backend.service copilot-nuclei.service copilot-frontend.service
+    copilot-backend.service copilot-nuclei.service copilot-prowler.service \
+    copilot-frontend.service
+
+# Optional log forwarder: run it only while log shipping is enabled
+if grep -q '^LOG_SHIPPING_ENABLED=true' environment; then
+    systemctl --user enable copilot-log-forwarder.service
+    systemctl --user restart copilot-log-forwarder.service
+else
+    systemctl --user disable --now copilot-log-forwarder.service || true
+fi
