@@ -14,7 +14,7 @@ Check if copilot is installed correctly
     Set Suite Variable    ${module_id}    ${output.module_id}
 
 Check if copilot can be configured
-    # Starts the pod: MySQL and MinIO, then the backend creates the
+    # Starts the pod: MySQL and RustFS, then the backend creates the
     # database and runs its migrations. The task ends once every unit answers.
     ${rc} =    Execute Command
     ...    api-cli run module/${module_id}/configure-module --data '{"host":"${TEST_HOST}","http2https":false,"lets_encrypt":false,"audit_log_retention_days":30,"default_alert_severity":"Medium","announcements_enabled":false}'
@@ -35,7 +35,7 @@ Check if copilot configuration reads back without secrets
     Should Be Equal    ${config}[sso_state_secret_set]    ${True}
     Should Be Equal    ${config}[log_shipping_enabled]    ${False}
     Should Be Equal    ${config}[log_target_module]    ${EMPTY}
-    ${secrets} =    Execute Command    runagent -m ${module_id} bash -c 'cat mysql.env minio.env secrets.env | cut -d= -f2- | grep -vx -e copilot -e ""'
+    ${secrets} =    Execute Command    runagent -m ${module_id} bash -c 'cat mysql.env rustfs.env secrets.env | cut -d= -f2- | grep -vx -e copilot -e ""'
     @{values} =    Split To Lines    ${secrets}
     Should Not Be Empty    ${values}
     FOR    ${value}    IN    @{values}
@@ -43,7 +43,7 @@ Check if copilot configuration reads back without secrets
     END
 
 Check if the secrets stay out of the environment
-    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} bash -c 'grep -cE "PASSWORD|SECRET|ENCRYPTION_KEY" environment; stat -c %a mysql.env minio.env secrets.env custom.env copilot.env smarthost.env'
+    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} bash -c 'grep -cE "PASSWORD|SECRET|ENCRYPTION_KEY" environment; stat -c %a mysql.env rustfs.env secrets.env custom.env copilot.env smarthost.env'
     ...    return_rc=True
     Should Be Equal As Strings    ${output}    0\n600\n600\n600\n600\n600\n600
 
@@ -80,7 +80,7 @@ Check if metrics are exported
     Should Contain    ${output}    copilot_backend_up 1
     Should Contain    ${output}    copilot_frontend_up 1
     Should Contain    ${output}    copilot_mysql_up 1
-    Should Contain    ${output}    copilot_minio_up 1
+    Should Contain    ${output}    copilot_rustfs_up 1
     Should Contain    ${output}    copilot_prowler_up 1
 
 Check if the alert rules are published

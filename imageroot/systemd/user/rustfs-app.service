@@ -1,0 +1,46 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# RustFS, the S3 object store of the pod: the backend creates its buckets
+# at start (cases, reports, Sysmon configurations, Velociraptor artifacts)
+# and refuses to start without it. It replaces the upstream MinIO image
+# (a 2024 SOCFortress fork build): the backend speaks plain S3 through
+# the MinIO SDK against MINIO_URL (127.0.0.1:9000), which RustFS serves
+# compatibly, health endpoint included. rustfs.env (mode 0600) holds the
+# RUSTFS_* account and the matching MINIO_* values for the backend. The
+# console is not published. The unit is started once RustFS answers.
+#
+
+[Unit]
+Description=Podman rustfs-app.service
+BindsTo=copilot.service
+After=copilot.service
+Before=copilot-backend.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%E/state/environment
+WorkingDirectory=%E/state
+Restart=always
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/rustfs-app.pid %t/rustfs-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/rustfs-app.pid \
+    --cidfile %t/rustfs-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/copilot.pod-id --replace -d --name rustfs-app \
+    --env-file=%E/state/rustfs.env \
+    --volume rustfs-data:/data:Z \
+    ${RUSTFS_IMAGE}
+ExecStartPost=/bin/bash -c "until podman exec rustfs-app curl -sf -o /dev/null http://127.0.0.1:9000/minio/health/live; do sleep 3; done"
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/rustfs-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/rustfs-app.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/rustfs-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

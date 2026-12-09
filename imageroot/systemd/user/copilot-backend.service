@@ -5,11 +5,11 @@
 
 #
 # CoPilot backend (FastAPI, port 5000). At start it creates the database,
-# runs the migrations, creates the MinIO buckets and, the first time, the
+# runs the migrations, creates the S3 buckets and, the first time, the
 # admin user: its password is printed once in the log. The environment
 # files, read in this order:
 # - copilot.env: settings written by configure-module
-# - mysql.env, minio.env, secrets.env (0600): passwords and keys
+# - mysql.env, rustfs.env, secrets.env (0600): passwords and keys
 # - smarthost.env (0600): SMTP_* settings from the NS8 smarthost
 # - custom.env (0600): upstream settings the admin sets by hand
 # The unit is started once the API answers.
@@ -17,7 +17,7 @@
 [Unit]
 Description=Podman copilot-backend.service
 BindsTo=copilot.service
-After=copilot.service mysql-app.service minio-app.service
+After=copilot.service mysql-app.service rustfs-app.service
 
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n
@@ -37,7 +37,7 @@ ExecStart=/usr/bin/podman run --conmon-pidfile %t/copilot-backend.pid \
     --volume copilot-data:/opt/copilot/backend/data:Z \
     --env-file=%E/state/copilot.env \
     --env-file=%E/state/mysql.env \
-    --env-file=%E/state/minio.env \
+    --env-file=%E/state/rustfs.env \
     --env-file=%E/state/secrets.env \
     --env-file=%E/state/smarthost.env \
     --env-file=%E/state/custom.env \

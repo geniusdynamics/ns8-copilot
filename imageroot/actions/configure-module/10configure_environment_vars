@@ -11,7 +11,7 @@
 # - Each setting is kept in the module environment as COPILOT_<NAME>, so
 #   get-configuration, restore and clone find it again. A setting left out
 #   of the request keeps its current value (or the CoPilot default).
-# - The secrets are in mysql.env, minio.env and secrets.env (create-module),
+# - The secrets are in mysql.env, rustfs.env and secrets.env (create-module),
 #   the mail settings in smarthost.env (bin/discover-smarthost) and the
 #   settings the admin sets by hand in custom.env, read last.
 #

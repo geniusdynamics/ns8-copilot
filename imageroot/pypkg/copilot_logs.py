@@ -36,7 +36,7 @@ UNITS = [
     "copilot-prowler.service",
     "copilot-nuclei.service",
     "mysql-app.service",
-    "minio-app.service",
+    "rustfs-app.service",
 ]
 
 
