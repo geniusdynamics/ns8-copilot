@@ -11,7 +11,7 @@
 # - Each setting is kept in the module environment as COPILOT_<NAME>, so
 #   get-configuration, restore and clone find it again. A setting left out
 #   of the request keeps its current value (or the CoPilot default).
-# - The secrets are in mysql.env, minio.env and secrets.env (create-module),
+# - The secrets are in mysql.env, rustfs.env and secrets.env (create-module),
 #   the mail settings in smarthost.env (bin/discover-smarthost) and the
 #   settings the admin sets by hand in custom.env, read last.
 #
@@ -57,6 +57,9 @@ copilot = {
     "WEBAUTHN_RP_ID": host,
     "WEBAUTHN_RP_NAME": "SOCFortress CoPilot",
     "WEBAUTHN_ORIGINS": "https://" + host,
+    # The Prowler runner of the pod, on its internal port (see
+    # copilot-prowler.service); the shared token is in secrets.env
+    "PROWLER_RUNNER_URL": "http://copilot-prowler:8091",
 }
 
 for key, (name, kind, default) in SETTINGS.items():

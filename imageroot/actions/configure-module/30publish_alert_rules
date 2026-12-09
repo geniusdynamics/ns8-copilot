@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Publish the CoPilot alert rules to the NS8 metrics module. Prometheus
+# evaluates them on the metrics printed by bin/export-metrics; the rules
+# are scoped to this instance automatically and removed with it. They are
+# published again by restore-module, which calls configure-module.
+#
+
+import json
+import os
+import sys
+
+import agent
+
+
+def rule(alert, expr, minutes, severity, summary_en, summary_it, description_en, description_it):
+    return {
+        "alert": alert,
+        "expr": expr,
+        "for": f"{minutes}m",
+        "labels": {"severity": severity},
+        "annotations": {
+            "summary_en": summary_en,
+            "summary_it": summary_it,
+            "description_en": description_en,
+            "description_it": description_it,
+        },
+    }
+
+
+RULES = {
+    "copilot-backend-down": rule(
+        "CopilotBackendDown", "copilot_backend_up == 0", 5, "critical",
+        "CoPilot backend is down", "Il backend CoPilot è fermo",
+        "The CoPilot API does not answer: sign-in, alerts and connectors are unavailable",
+        "Le API di CoPilot non rispondono: accessi, alert e connettori non sono disponibili"),
+    "copilot-frontend-down": rule(
+        "CopilotFrontendDown", "copilot_frontend_up == 0", 5, "critical",
+        "CoPilot frontend is down", "Il frontend CoPilot è fermo",
+        "The CoPilot web interface does not answer",
+        "L'interfaccia web di CoPilot non risponde"),
+    "copilot-mysql-down": rule(
+        "CopilotMysqlDown", "copilot_mysql_up == 0", 5, "critical",
+        "CoPilot database is down", "Il database CoPilot è fermo",
+        "MySQL does not answer: the CoPilot backend cannot read or write its data",
+        "MySQL non risponde: il backend CoPilot non può leggere o scrivere i dati"),
+    "copilot-rustfs-down": rule(
+        "CopilotRustfsDown", "copilot_rustfs_up == 0", 10, "warning",
+        "CoPilot object storage is down", "L'object storage CoPilot è fermo",
+        "RustFS does not answer: cases, reports and artifacts are unavailable",
+        "RustFS non risponde: casi, report e artefatti non sono disponibili"),
+    "copilot-log-forwarder-down": rule(
+        "CopilotLogForwarderDown", "copilot_log_forwarder_up == 0", 15, "warning",
+        "CoPilot log forwarder is down", "Il forwarder dei log CoPilot è fermo",
+        "The log shipping sidecar does not run: module logs stay on this node only",
+        "Il sidecar di inoltro dei log non è attivo: i log restano solo su questo nodo"),
+}
+
+module_id = os.environ["MODULE_ID"]
+try:
+    rdb = agent.redis_connect(privileged=True)
+    key = f"module/{module_id}/metrics_alert_rules"
+    pipe = rdb.pipeline()
+    pipe.delete(key)
+    # JSON is valid YAML
+    pipe.hset(key, mapping={name: json.dumps(rule) for name, rule in RULES.items()})
+    pipe.execute()
+    rdb.publish(f"module/{module_id}/event/metrics-alert-rules-changed", "{}")
+except Exception as ex:
+    # Alerts are useful but not essential: never block the configuration
+    print(agent.SD_WARNING + f"Cannot publish the alert rules: {ex}", file=sys.stderr)

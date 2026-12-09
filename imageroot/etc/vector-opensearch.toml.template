@@ -1,0 +1,41 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Managed by configure-module - do not edit manually.
+# Ships the journald units of this module to OpenSearch over HTTPS bulk,
+# with the scoped credentials of state/logs.env (injected in the
+# forwarder environment). The disk buffer is capped at 256 MB and drops
+# the newest events when full. Retention is managed on the OpenSearch
+# side (index lifecycle policies), not here.
+
+[sources.module_journal]
+type = "journald"
+include_units = [__UNITS__]
+
+[transforms.enrich_ns8]
+type = "remap"
+inputs = ["module_journal"]
+source = '''
+.ns8_module_id = "__MODULE_ID__"
+.ns8_node_id = "__NODE_ID__"
+.ns8_app = "socfortress-copilot"
+'''
+
+[sinks.opensearch_bulk]
+type = "elasticsearch"
+inputs = ["enrich_ns8"]
+endpoints = ["https://__OPENSEARCH_HOST__:__OPENSEARCH_PORT__"]
+bulk.index = "__OPENSEARCH_INDEX__"
+bulk.action = "create"
+batch.max_events = 500
+batch.timeout_secs = 5
+auth.strategy = "basic"
+auth.user = "${LOG_USERNAME}"
+auth.password = "${LOG_PASSWORD}"
+tls.verify_certificate = false
+tls.verify_hostname = false
+buffer.type = "disk"
+buffer.max_size = 268435488 # 256 MB hard cap
+buffer.when_full = "drop_newest"

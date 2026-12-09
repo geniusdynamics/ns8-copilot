@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# NS8 metrics contract: the node runs this every five minutes and serves
+# the printed Prometheus text through node_exporter. It must finish in
+# 30 seconds, read only, and use no reserved label (module, module_id):
+# the node adds those itself.
+#
+# CoPilot has no metrics endpoint of its own, so each service of the pod
+# is probed inside its container, like the units do at start. A probe
+# that fails or times out reports 0 instead of failing the scrape.
+
+import os
+import subprocess
+import sys
+
+PROWLER_PROBE = """
+import urllib.request, urllib.error
+try:
+    urllib.request.urlopen("http://127.0.0.1:8091/", timeout=2)
+except urllib.error.HTTPError:
+    pass
+"""
+
+CHECKS = [
+    ("copilot_backend_up", "CoPilot backend API answers on its internal port",
+     ["podman", "exec", "copilot-backend", "curl", "-sf", "-o", "/dev/null",
+      "http://127.0.0.1:5000/"]),
+    ("copilot_frontend_up", "CoPilot frontend answers on its internal port",
+     ["podman", "exec", "copilot-frontend", "wget", "-q", "-O", "/dev/null",
+      "http://127.0.0.1:8080/"]),
+    ("copilot_mysql_up", "CoPilot MySQL database answers",
+     ["podman", "exec", "mysql-app", "mysqladmin", "ping",
+      "-h", "127.0.0.1", "-P", "3306", "--silent"]),
+    ("copilot_rustfs_up", "CoPilot RustFS object storage answers",
+     ["podman", "exec", "rustfs-app", "curl", "-sf", "-o", "/dev/null",
+      "http://127.0.0.1:9000/minio/health/live"]),
+    ("copilot_nuclei_up", "CoPilot Nuclei module answers on its internal port",
+     ["podman", "exec", "copilot-nuclei", "curl", "-sf", "-o", "/dev/null",
+      "http://127.0.0.1:80/"]),
+    ("copilot_prowler_up", "CoPilot Prowler runner answers on its internal port",
+     ["podman", "exec", "copilot-prowler", "python3", "-c", PROWLER_PROBE]),
+]
+
+
+def probe(command):
+    try:
+        result = subprocess.run(command, timeout=4,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 1 if result.returncode == 0 else 0
+    except Exception as ex:
+        print(f"export-metrics: probe failed: {ex}", file=sys.stderr)
+        return 0
+
+
+lines = []
+for name, help_text, command in CHECKS:
+    lines.append(f"# HELP {name} {help_text}")
+    lines.append(f"# TYPE {name} gauge")
+    lines.append(f"{name} {probe(command)}")
+
+if os.environ.get("LOG_SHIPPING_ENABLED") == "true":
+    lines.append("# HELP copilot_log_forwarder_up Log shipping sidecar (Vector) container is running")
+    lines.append("# TYPE copilot_log_forwarder_up gauge")
+    lines.append(f"copilot_log_forwarder_up {probe(['podman', 'container', 'exists', 'copilot-log-forwarder'])}")
+
+sys.stdout.write("\n".join(lines) + "\n")

@@ -41,6 +41,8 @@ Settings left out keep their current value. Every setting is also on the Setting
 | `announcements_enabled` | no | boolean | `true` | `ANNOUNCEMENTS_ENABLED` | Show the SOCFortress news feed, downloaded from GitHub |
 | `talon_release_check_enabled` | no | boolean | `true` | `TALON_RELEASE_CHECK_ENABLED` | Check ghcr.io for new Talon releases |
 | `mail_from` | no | string | `""` | `SMTP_FROM` | Sender of the CoPilot e-mails. Empty: the smarthost user name, else `noreply@<host>` |
+| `log_shipping_enabled` | no | boolean | `false` | | Ship this module's logs to a cluster log collector (see Observability) |
+| `log_target_module` | no | string | `""` | | Module ID of the log collector: a Graylog or OpenSearch instance of the cluster |
 
 The module sets these CoPilot variables itself: `COPILOT_URL` and `WEBAUTHN_ORIGINS` (`https://<host>`), `WEBAUTHN_RP_ID` (`<host>`), `MYSQL_URL` and `MINIO_URL` (`127.0.0.1`), `SERVER_IP`.
 
@@ -78,7 +80,8 @@ api-cli run get-configuration --agent module/socfortress-copilot1
 It returns the parameters above and:
 
 - `mail_enabled`: the smarthost of the cluster is enabled;
-- `jwt_secret_set`, `sso_state_secret_set`: the backend keys exist.
+- `jwt_secret_set`, `sso_state_secret_set`, `prowler_token_set`: the backend keys exist;
+- `log_shipping_enabled`, `log_target_module`, `log_targets`: the log shipping choice and the collectors that can be chosen.
 
 It never returns a secret.
 
@@ -88,34 +91,39 @@ The images of the upstream `docker-compose.yml`, declared in `build-images.sh`:
 
 | Image | Version | Service |
 |---|---|---|
-| `docker.io/library/mysql` | `8.0.46-debian` | `mysql-app.service` |
-| `ghcr.io/socfortress/minio` | `RELEASE.2024-09-13T20-26-02Z` | `minio-app.service` |
+| `docker.io/library/mysql` | `8.4.13` | `mysql-app.service` |
+| `docker.io/rustfs/rustfs` | `1.0.7` | `rustfs-app.service` |
 | `ghcr.io/socfortress/copilot-backend` | `latest@sha256:…` | `copilot-backend.service` |
 | `ghcr.io/socfortress/copilot-nuclei-module` | `latest@sha256:…` | `copilot-nuclei.service` |
+| `ghcr.io/socfortress/copilot-prowler` | `latest@sha256:…` | `copilot-prowler.service` |
 | `ghcr.io/socfortress/copilot-frontend` | `latest@sha256:…` | `copilot-frontend.service` |
+| `docker.io/timberio/vector` | `0.53.0-debian` | `copilot-log-forwarder.service` (only with log shipping on) |
 
-SOCFortress publishes the CoPilot images with the `latest` tag only. The module pins the digest of each image, so an update of the module is what changes CoPilot, and Renovate opens a pull request when SOCFortress publishes a new image.
+SOCFortress publishes the CoPilot images with the `latest` tag only. The module pins the digest of each image, so an update of the module is what changes CoPilot, and Renovate opens a pull request when SOCFortress publishes a new image. The pins here follow upstream v0.2.05.
 
 Not included:
 
-- `copilot-mcp`, the MCP servers of the AI features: it needs an OpenAI API key and Wazuh, OpenSearch and Velociraptor reachable from the pod, and its default tokens are fixed strings. The `/api/copilot_mcp` features do not work without it.
 - `copilot-inspector-runner`, `copilot-inspector` and `docker-socket-proxy`, the File Analysis sandbox: the runner starts one container per analysed file through the Docker socket. In a rootless NS8 module that would mean giving a container the Podman socket of the module user, so control of every container and secret of the instance, for one optional feature. File Analysis does not work without it.
 - `copilot-customer-portal`, optional and commented out upstream.
+- `copilot-mcp`: upstream removed the service in v0.2.03.
 
 ## Pod and network
 
 - One pod, `copilot.service`. The containers reach each other on `127.0.0.1`; the names the upstream images use (`copilot-mysql`, `copilot-minio`, `copilot-backend`, `copilot-nuclei-module`) point to `127.0.0.1` in the pod.
 - Only the frontend is published, on `127.0.0.1` and the TCP port of the module, for Traefik. It listens on port 8080 in plain HTTP with the site of `imageroot/etc/copilot-frontend.conf.template`: the upstream site listens on 80 and 443 with a self-signed certificate, Traefik terminates TLS here, and port 80 belongs to the Nuclei module.
-- Each unit is started only once its service answers: MySQL, MinIO, the backend API, the Nuclei module and nginx. The first start of the backend creates the database and runs the migrations, which takes a few minutes.
-- Runs rootless and declares the `traefik@node:routeadm` authorization.
+- Each unit is started only once its service answers: MySQL, RustFS, the backend API, the Nuclei module, the Prowler runner and nginx. The first start of the backend creates the database and runs the migrations, which takes a few minutes.
+- The Prowler runner listens on 8091 inside the pod (its default 8080 is the published frontend port): the backend is told with `PROWLER_RUNNER_URL`, and both share the token in `prowler.env`/`secrets.env`.
+- Runs rootless and declares the `traefik@node:routeadm` authorization, plus `graylog@any:reader` and `opensearch@any:consumer` for the optional log shipping.
 
 ## Secrets
 
 Generated at install, in files of the state directory with mode 0600, never in the module environment:
 
 - `mysql.env`: the MySQL root and `copilot` passwords;
-- `minio.env`: the MinIO root account;
-- `secrets.env`: `JWT_SECRET`, `SSO_STATE_SECRET`, `TOTP_ENCRYPTION_KEY`, `WAF_TOKEN_ENCRYPTION_KEY`;
+- `rustfs.env`: the RustFS S3 account (`RUSTFS_*` for the server, the same values as `MINIO_*` for the backend). Instances created before the swap keep the legacy `minio.env`, migrated by `configure-module/25ensure_secrets`;
+- `secrets.env`: `JWT_SECRET`, `SSO_STATE_SECRET`, `TOTP_ENCRYPTION_KEY`, `WAF_TOKEN_ENCRYPTION_KEY`, `PROWLER_RUNNER_TOKEN`;
+- `prowler.env`: the Prowler runner token only;
+- `logs.env`: the scoped OpenSearch writer credentials, when log shipping points to OpenSearch;
 - `smarthost.env`: the smarthost settings, written at every start of the backend;
 - `custom.env`: the settings set by hand.
 
@@ -124,21 +132,33 @@ Generated at install, in files of the state directory with mode 0600, never in t
 The backup saves (`imageroot/etc/state-include.conf`):
 
 - `state/copilot.sql`, a dump of the database (`bin/module-dump-state`), loaded again by `restore-module/40restore_database`;
-- `state/mysql.env`, `state/minio.env`, `state/secrets.env`, `state/custom.env`;
+- `state/mysql.env`, `state/rustfs.env`, `state/secrets.env`, `state/prowler.env`, `state/logs.env`, `state/custom.env` (and the legacy `state/minio.env` of older installs);
 - `volumes/copilot-data`, the data directory of the backend;
-- `volumes/minio-data`, the MinIO objects (cases, reports, Sysmon configurations, Velociraptor artifacts);
+- `volumes/rustfs-data`, the S3 objects (cases, reports, Sysmon configurations, Velociraptor artifacts). The old `minio-data` volume is not readable by RustFS: pre-1.0 test installs start with an empty bucket set;
 - `volumes/nuclei-reports`, the Nuclei reports.
 
 Restore and clone call `configure-module` with every setting of the source, and Let's Encrypt off: the DNS name may not point to the new node yet.
+
+## Observability
+
+CoPilot is the cluster's security pane of glass, so the module itself is observable like the other NS8 modules:
+
+- **Metrics**: `bin/export-metrics` runs every five minutes through the node. It probes each service of the pod inside its container (backend, frontend, MySQL, RustFS, Nuclei, Prowler) and prints `copilot_<service>_up` gauges (1 = answers, 0 = not). It is read-only and finishes in seconds.
+- **Alert rules**: `configure-module` publishes rules (`CopilotBackendDown`, `CopilotFrontendDown`, `CopilotMysqlDown`, `CopilotRustfsDown`, `CopilotLogForwarderDown`) to the NS8 metrics module, with warning/critical severities. They are scoped to this instance and removed with it.
+- **Log shipping (optional, off by default)**: enable **Ship logs to a collector** in the Settings page and pick a Graylog or OpenSearch instance discovered on the cluster. A Vector sidecar (`copilot-log-forwarder.service`) tails the journald units of this module and forwards them: GELF over TCP to Graylog (port read from the provider's `get-configuration`), or HTTPS bulk to OpenSearch with scoped writer credentials from its `register-consumer` action (index prefix `ns8-logs-<module_id>`). The active binding is recorded in `state/dependencies.json` and in `module/<id>/dependencies`. Turning shipping off, changing the collector, or removing the module unregisters the OpenSearch credentials.
+  - Buffer: disk buffer capped at 256 MB, newest events dropped when full, excluded from the backup (`etc/state-exclude.conf`).
+  - Retention: managed on the collector side — Graylog index sets or OpenSearch index lifecycle policies — not by this module. CoPilot's own audit log retention stays the `audit_log_retention_days` setting above.
 
 ## Services
 
 - `copilot.service`, the pod
 - `mysql-app.service`
-- `minio-app.service`
+- `rustfs-app.service`
 - `copilot-backend.service`
 - `copilot-nuclei.service`
+- `copilot-prowler.service`
 - `copilot-frontend.service`
+- `copilot-log-forwarder.service` (only with log shipping on, outside the pod)
 
 ## Update and uninstall
 
@@ -146,6 +166,8 @@ Restore and clone call `configure-module` with every setting of the source, and 
 api-cli run update-module --data '{"module_url":"ghcr.io/geniusdynamics/socfortress-copilot:latest","instances":["socfortress-copilot1"],"force":true}'
 remove-module --no-preserve socfortress-copilot1
 ```
+
+> **MySQL 8.4 note**: since CoPilot v0.2.02 the database image is MySQL 8.4 LTS. Its first start upgrades the data directory in place; that cannot be undone (upstream ships `upgrade.sh` for compose installs, which backs up first). This module does the equivalent: `update-module.d/10dump_database` dumps the database with `bin/module-dump-state` before the restart, while the old containers are still running. The dump lands in `state/copilot.sql` and is part of the backup; restore it with a module restore if the upgrade cannot proceed.
 
 ## Testing
 
