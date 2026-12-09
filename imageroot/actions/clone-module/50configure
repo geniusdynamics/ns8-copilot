@@ -40,6 +40,8 @@ for key, name in (("announcements_enabled", "ANNOUNCEMENTS_ENABLED"),
                   ("talon_release_check_enabled", "TALON_RELEASE_CHECK_ENABLED")):
     if "COPILOT_" + name in env:
         data[key] = flag("COPILOT_" + name, "true")
+data["log_shipping_enabled"] = flag("LOG_SHIPPING_ENABLED", "false")
+data["log_target_module"] = env.get("LOG_TARGET_MODULE", "")
 
 ret = agent.tasks.run(agent_id=env["AGENT_ID"], action="configure-module", data=data)
 agent.assert_exp(ret["exit_code"] == 0, "The configure-module subtask failed!")

@@ -64,7 +64,15 @@
     "mail_off": "E-mail is off",
     "mail_off_description": "Configure the smarthost of the cluster to send temporary passwords and customer portal notifications.",
     "mail_from": "Sender address",
-    "mail_from_helper": "Sender of the CoPilot e-mails. Empty: the smarthost user name, else noreply at the host name."
+    "mail_from_helper": "Sender of the CoPilot e-mails. Empty: the smarthost user name, else noreply at the host name.",
+    "section_logs": "Log shipping",
+    "log_shipping_enabled": "Ship logs to a collector",
+    "log_shipping_tooltip": "Forward this module's own logs (journald) to a Graylog or OpenSearch instance of the cluster. Retention is managed on the collector.",
+    "log_target": "Log collector",
+    "log_target_select": "Select a log collector",
+    "log_targets_none": "No log collector is available: install Graylog or OpenSearch on the cluster",
+    "log_target_saved_unavailable": "Saved collector (unavailable)",
+    "log_target_unavailable": "The selected log collector is not available"
   },
   "about": {
     "title": "About"

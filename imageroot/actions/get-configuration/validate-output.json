@@ -32,7 +32,11 @@
         "mail_from",
         "mail_enabled",
         "jwt_secret_set",
-        "sso_state_secret_set"
+        "sso_state_secret_set",
+        "prowler_token_set",
+        "log_shipping_enabled",
+        "log_target_module",
+        "log_targets"
     ],
     "properties": {
         "host": {
@@ -74,6 +78,33 @@
         "sso_state_secret_set": {
             "type": "boolean",
             "description": "The SSO state signing key of the backend exists (secrets.env)"
+        },
+        "prowler_token_set": {
+            "type": "boolean",
+            "description": "The shared token with the Prowler runner exists (secrets.env)"
+        },
+        "log_shipping_enabled": {
+            "type": "boolean",
+            "description": "This module's logs are shipped to a cluster collector"
+        },
+        "log_target_module": {
+            "type": "string",
+            "description": "Module ID of the selected log collector, empty when log shipping is off"
+        },
+        "log_targets": {
+            "type": "array",
+            "description": "Log collectors that can be selected for log shipping",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["module_id", "module_uuid", "service", "label"],
+                "properties": {
+                    "module_id": {"type": "string"},
+                    "module_uuid": {"type": "string"},
+                    "service": {"type": "string", "enum": ["graylog", "opensearch"]},
+                    "label": {"type": "string"}
+                }
+            }
         }
     },
     "additionalProperties": false

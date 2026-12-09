@@ -1,0 +1,49 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# CoPilot Prowler runner (since CoPilot v0.2.03): the backend calls it on
+# http://copilot-prowler to run cloud security assessments with customer
+# cloud credentials, so the scans run here, apart from the backend.
+# prowler.env (mode 0600) holds the shared runner token, also in the
+# backend environment (secrets.env). The image listens on 8080 by default,
+# which is the frontend port in the pod network namespace: the command
+# below moves it to 8091, and the backend is told with PROWLER_RUNNER_URL.
+# The unit is started once its HTTP port answers.
+#
+
+[Unit]
+Description=Podman copilot-prowler.service
+BindsTo=copilot.service
+After=copilot.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%E/state/environment
+WorkingDirectory=%E/state
+Restart=always
+RestartSec=10
+TimeoutStartSec=600
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/copilot-prowler.pid %t/copilot-prowler.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/copilot-prowler.pid \
+    --cidfile %t/copilot-prowler.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/copilot.pod-id --replace -d --name copilot-prowler \
+    --env-file=%E/state/prowler.env \
+    --env PROWLER_MAX_CONCURRENT=2 \
+    --env PROWLER_SCAN_TIMEOUT=14400 \
+    ${COPILOT_PROWLER_IMAGE} \
+    /opt/prowler-runner/venv/bin/uvicorn --factory runner.main:create_app \
+    --host 0.0.0.0 --port 8091 --workers 1 --no-server-header
+ExecStartPost=/bin/bash -c "until podman exec copilot-prowler bash -c 'exec 3<>/dev/tcp/127.0.0.1/8091' 2>/dev/null; do \
+    [[ $$(podman inspect -f '{{.State.Running}}' copilot-prowler) == true ]] || exit 1; sleep 3; done"
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/copilot-prowler.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/copilot-prowler.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/copilot-prowler.pid
+Type=forking
+
+[Install]
+WantedBy=default.target
