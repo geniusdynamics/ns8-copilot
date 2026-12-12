@@ -18,7 +18,7 @@ repobase="${REPOBASE:-ghcr.io/geniusdynamics}"
 reponame="socfortress-copilot"
 # Node.js 25+ no longer ships Corepack, install it from npm
 # renovate: datasource=npm packageName=corepack
-corepack_version=0.36.0
+corepack_version=0.37.0
 
 # Images of the upstream docker-compose.yml, https://github.com/socfortress/CoPilot
 # renovate: datasource=docker packageName=docker.io/library/mysql
@@ -26,15 +26,15 @@ MYSQL_VERSION=8.4.13
 # renovate: datasource=docker packageName=docker.io/rustfs/rustfs
 RUSTFS_VERSION=1.0.7
 # renovate: datasource=docker packageName=docker.io/timberio/vector
-VECTOR_VERSION=0.53.0-debian
+VECTOR_VERSION=0.63.0-debian
 # SOCFortress publishes the CoPilot images with the "latest" tag only, no
 # version tag: pin the digest of the image index. Renovate updates the digest,
 # and a node pulls the image again on update only when the digest changes.
-# Digests of upstream v0.2.05.
-copilot_backend_image="ghcr.io/socfortress/copilot-backend:latest@sha256:10f13f165ddb4a6358260c3d0c669dbb448e0868f640d0e9d1363120babc6176"
-copilot_frontend_image="ghcr.io/socfortress/copilot-frontend:latest@sha256:5c8bd5fcd76d1d7c70b6ae4605121c88bbc401d1166c6125a2f33f662b93fbf3"
-copilot_nuclei_image="ghcr.io/socfortress/copilot-nuclei-module:latest@sha256:9014788fa96786ac5b59faed497db0d62679993791a68600d1e3df0d4bb133e1"
-copilot_prowler_image="ghcr.io/socfortress/copilot-prowler:latest@sha256:55546a918800094afbfe1cd589ab9584590068155a14e1323734ee89d008199d"
+# Digests of upstream v0.2.06.
+copilot_backend_image="ghcr.io/socfortress/copilot-backend@sha256:964b37911c616b9c8b8567dee1759e312e0cc6a67eac34a89e807456cd834727"
+copilot_frontend_image="ghcr.io/socfortress/copilot-frontend@sha256:69cd754a89f5c6184427c1ad1611dfa8347a92fabd60c05bedc21efe7c5a313f"
+copilot_nuclei_image="ghcr.io/socfortress/copilot-nuclei-module@sha256:9014788fa96786ac5b59faed497db0d62679993791a68600d1e3df0d4bb133e1"
+copilot_prowler_image="ghcr.io/socfortress/copilot-prowler@sha256:9bbe72af5046bd5d8472b4c9a8a66d2a28151a82c07b8821aa21ef927abec6c1"
 
 # Create a new empty container image
 container=$(buildah from scratch)
@@ -42,7 +42,7 @@ container=$(buildah from scratch)
 # Reuse existing nodebuilder-copilot container, to speed up builds
 if ! buildah containers --format "{{.ContainerName}}" | grep -q nodebuilder-copilot; then
     echo "Pulling NodeJS runtime..."
-    buildah from --name nodebuilder-copilot -v "${PWD}:/usr/src:Z" docker.io/library/node:26.13.0-slim
+    buildah from --name nodebuilder-copilot -v "${PWD}:/usr/src:Z" docker.io/library/node:26.15.0-slim
     buildah run nodebuilder-copilot sh -c "npm install -g corepack@${corepack_version} && corepack enable"
 fi
 
