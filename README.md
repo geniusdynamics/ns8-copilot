@@ -93,13 +93,13 @@ The images of the upstream `docker-compose.yml`, declared in `build-images.sh`:
 |---|---|---|
 | `docker.io/library/mysql` | `8.4.13` | `mysql-app.service` |
 | `docker.io/rustfs/rustfs` | `1.0.7` | `rustfs-app.service` |
-| `ghcr.io/socfortress/copilot-backend` | `latest@sha256:…` | `copilot-backend.service` |
-| `ghcr.io/socfortress/copilot-nuclei-module` | `latest@sha256:…` | `copilot-nuclei.service` |
-| `ghcr.io/socfortress/copilot-prowler` | `latest@sha256:…` | `copilot-prowler.service` |
-| `ghcr.io/socfortress/copilot-frontend` | `latest@sha256:…` | `copilot-frontend.service` |
-| `docker.io/timberio/vector` | `0.53.0-debian` | `copilot-log-forwarder.service` (only with log shipping on) |
+| `ghcr.io/socfortress/copilot-backend` | `sha256:…` | `copilot-backend.service` |
+| `ghcr.io/socfortress/copilot-nuclei-module` | `sha256:…` | `copilot-nuclei.service` |
+| `ghcr.io/socfortress/copilot-prowler` | `sha256:…` | `copilot-prowler.service` |
+| `ghcr.io/socfortress/copilot-frontend` | `sha256:…` | `copilot-frontend.service` |
+| `docker.io/timberio/vector` | `0.63.0-debian` | `copilot-log-forwarder.service` (only with log shipping on) |
 
-SOCFortress publishes the CoPilot images with the `latest` tag only. The module pins the digest of each image, so an update of the module is what changes CoPilot, and Renovate opens a pull request when SOCFortress publishes a new image. The pins here follow upstream v0.2.05.
+SOCFortress publishes the CoPilot images with the `latest` tag only. The module pins the digest of each image, so an update of the module is what changes CoPilot, and Renovate opens a pull request when SOCFortress publishes a new image. The pins here follow upstream v0.2.06.
 
 Not included:
 
